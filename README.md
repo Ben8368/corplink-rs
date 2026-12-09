@@ -454,3 +454,19 @@ graph TD;
 [5]: https://github.com/PinkD/wireguard-go
 [6]: https://www.wintun.net/
 [7]: https://github.com/tauri-apps/tauri
+
+## 802.1X 网络认证
+
+目前提供 Linux NetworkManager 的 PEAP 配置入口，支持有线网卡和 WPA-Enterprise Wi-Fi。需要 NetworkManager、`nmcli`、网络管理员提供的 CA 证书、认证服务器域名和 PEAP 内层认证方法。Windows 和 macOS 入口尚未实现，飞连服务器下发网络配置和凭据也尚未接入。
+
+```bash
+# 内层认证方法仅为示例，实际值应以网络管理员配置为准
+corplink-rs 8021x add-wired office eth0 'user@example.com' mschapv2 /path/to/ca.pem radius.example.com
+corplink-rs 8021x add-wifi office-wifi wlan0 'Office SSID' 'user@example.com' mschapv2 /path/to/ca.pem radius.example.com
+# 使用创建时输出的 UUID
+corplink-rs 8021x connect <UUID>
+corplink-rs 8021x status eth0
+corplink-rs 8021x delete <UUID>
+```
+
+连接时 `nmcli` 交互式请求密码，配置使用 NetworkManager 的 `not-saved` 密码标记，自动连接默认关闭。CA 文件需一直保留在配置路径。`status` 显示网卡的 NetworkManager 状态，删除命令只删除指定 UUID 的连接配置。配置和连接操作可能需要系统授权。网络管理员提供的服务器域名用于证书域名后缀匹配，CA 用于验证证书链。

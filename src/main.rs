@@ -2,6 +2,7 @@ mod api;
 mod client;
 mod config;
 mod dns;
+mod network_auth;
 mod qrcode;
 mod resp;
 mod state;
@@ -71,6 +72,11 @@ async fn run() -> Result<()> {
     // NOTE: If you want to debug, you should set `RUST_LOG` env to `debug` and run corplink-rs in root
     //  because `check_privilege` will call sudo and drop env if you're not root
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("8021x") {
+        return network_auth::run(&args[1..]);
+    }
 
     print_version();
 
