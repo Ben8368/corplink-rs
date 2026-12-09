@@ -1,9 +1,12 @@
 use super::{
     adapter::{self, Adapter, Medium},
-    USAGE,
+    FeilianProfile, USAGE,
 };
 use anyhow::{bail, ensure, Context, Result};
-use std::path::Path;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub(super) fn run(args: &[String]) -> Result<()> {
@@ -15,6 +18,154 @@ pub(super) fn run(args: &[String]) -> Result<()> {
         ["status"] => nmcli(&["device", "status"]),
         ["delete", uuid] => nmcli(&["connection", "delete", "uuid", uuid]),
         _ => bail!("invalid 802.1X command\n{USAGE}"),
+    }
+}
+
+pub(super) fn connect_feilian(profile: &FeilianProfile) -> Result<()> {
+    let medium = if profile.ssid.is_some() {
+        Medium::Wifi
+    } else {
+        Medium::Wired
+    };
+    let interface = adapter::resolve(medium, discover(medium)?)?;
+    let uuid = format_uuid(rand::random());
+    let connection_name = format!("corplink-rs-8021x-{}", &uuid[..8]);
+    let kind = if profile.ssid.is_some() {
+        "wifi"
+    } else {
+        "ethernet"
+    };
+    let domain_match = profile.trusted_server_names.join(";");
+    let mut add_args = vec![
+        "connection".to_owned(),
+        "add".to_owned(),
+        "save".to_owned(),
+        "no".to_owned(),
+        "type".to_owned(),
+        kind.to_owned(),
+        "con-name".to_owned(),
+        connection_name,
+        "ifname".to_owned(),
+        interface,
+        "connection.uuid".to_owned(),
+        uuid.clone(),
+        "connection.autoconnect".to_owned(),
+        "no".to_owned(),
+        "802-1x.eap".to_owned(),
+        "peap".to_owned(),
+        "802-1x.identity".to_owned(),
+        profile.identity.clone(),
+        "802-1x.phase2-auth".to_owned(),
+        "mschapv2".to_owned(),
+        "802-1x.system-ca-certs".to_owned(),
+        "yes".to_owned(),
+        "802-1x.domain-match".to_owned(),
+        domain_match,
+        "802-1x.password-flags".to_owned(),
+        "2".to_owned(),
+    ];
+    if let Some(ssid) = profile.ssid.as_deref() {
+        add_args.extend([
+            "wifi.ssid".to_owned(),
+            ssid.to_owned(),
+            "wifi-sec.key-mgmt".to_owned(),
+            "wpa-eap".to_owned(),
+        ]);
+    }
+
+    let add = Command::new("nmcli")
+        .env("LC_ALL", "C")
+        .args(&add_args)
+        .output()
+        .context(
+            "failed to create temporary NetworkManager profile; install and start NetworkManager",
+        )?;
+    ensure!(
+        add.status.success(),
+        "could not create temporary NetworkManager profile: {}",
+        String::from_utf8_lossy(&add.stderr).trim()
+    );
+    let mut runtime_connection = RuntimeConnection {
+        uuid: uuid.clone(),
+        keep: false,
+    };
+
+    let secret_file = SecretFile::new(&profile.password)?;
+    let up = Command::new("nmcli")
+        .env("LC_ALL", "C")
+        .args(["connection", "up", "uuid", uuid.as_str(), "passwd-file"])
+        .arg(secret_file.path())
+        .output()
+        .context("failed to activate temporary NetworkManager profile")?;
+    drop(secret_file);
+    if !up.status.success() {
+        bail!(
+            "802.1X connection failed (temporary profile {uuid} was removed): {}",
+            String::from_utf8_lossy(&up.stderr).trim()
+        );
+    }
+    runtime_connection.keep = true;
+    println!("Connected using temporary NetworkManager profile {uuid}.");
+    println!("Delete it when finished with: corplink-rs 8021x delete {uuid}");
+    Ok(())
+}
+
+struct RuntimeConnection {
+    uuid: String,
+    keep: bool,
+}
+
+impl Drop for RuntimeConnection {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = Command::new("nmcli")
+                .args(["connection", "delete", "uuid", self.uuid.as_str()])
+                .status();
+        }
+    }
+}
+
+struct SecretFile(PathBuf);
+
+impl SecretFile {
+    fn new(password: &str) -> Result<Self> {
+        ensure!(
+            !password.is_empty() && !password.contains(['\n', '\r', '\0']),
+            "802.1X password must be nonempty and cannot contain line breaks"
+        );
+        for _ in 0..8 {
+            let path = std::env::temp_dir().join(format!(
+                "corplink-rs-8021x-{}.passwd",
+                rand::random::<u64>()
+            ));
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&path)
+            {
+                Ok(mut file) => {
+                    if let Err(error) = writeln!(file, "802-1x.password:{password}") {
+                        let _ = fs::remove_file(&path);
+                        return Err(error).context("failed to write temporary 802.1X secret");
+                    }
+                    return Ok(Self(path));
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error).context("failed to create temporary secret file"),
+            }
+        }
+        bail!("could not allocate a temporary 802.1X secret file")
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for SecretFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
     }
 }
 
