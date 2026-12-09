@@ -1,7 +1,16 @@
-use anyhow::{bail, Context, Result};
-use std::process::{Command, Stdio};
+use anyhow::Result;
 
+#[cfg(target_os = "linux")]
 const USAGE: &str = "802.1X commands (Linux with NetworkManager):\n  8021x add-wired <name> <interface> <identity> <inner-method> <ca-file> <server-domain>\n  8021x add-wifi <name> <interface> <ssid> <identity> <inner-method> <ca-file> <server-domain>\n  8021x connect <connection-uuid>\n  8021x status <interface>\n  8021x delete <connection-uuid>\n\nThe inner method and server trust settings must match the network configuration.\nThe connection password is requested interactively by NetworkManager.";
+
+#[cfg(target_os = "windows")]
+const USAGE: &str = "802.1X commands (Windows Wired AutoConfig and WLAN AutoConfig):\n  8021x add-wired <interface> <profile.xml>\n  8021x add-wifi <interface> <profile.xml>\n  8021x connect wired <interface>\n  8021x connect wifi <interface> <profile-name> [ssid]\n  8021x status <wired|wifi>\n  8021x delete wired <interface>\n  8021x delete wifi <interface> <profile-name>\n\nUse a Windows 802.1X XML profile from your network administrator.\nWindows handles authentication and prompts for credentials when required.";
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+const USAGE: &str = "802.1X configuration is available on Linux and Windows.";
+
+#[cfg(target_os = "windows")]
+mod windows;
 
 pub fn run(args: &[String]) -> Result<()> {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
@@ -10,14 +19,18 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     #[cfg(target_os = "linux")]
     return linux::run(args);
-    #[cfg(not(target_os = "linux"))]
-    bail!("802.1X configuration is currently available only on Linux with NetworkManager")
+    #[cfg(target_os = "windows")]
+    return windows::run(args);
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    anyhow::bail!("{USAGE}")
 }
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use super::*;
+    use super::{Result, USAGE};
+    use anyhow::{bail, Context};
     use std::path::Path;
+    use std::process::{Command, Stdio};
 
     pub fn run(args: &[String]) -> Result<()> {
         match args[0].as_str() {

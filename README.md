@@ -1,6 +1,6 @@
 # corplink-rs
 
-使用 rust 实现的 [飞连][1] 客户端，支持 Linux/Windows10/MacOS
+使用 rust 实现的 [飞连](https://www.volcengine.com/product/vecorplink) 客户端，支持 Linux/Windows10/MacOS
 
 # 安装
 
@@ -16,7 +16,7 @@
 - MacOS
 - Windows
 
-## 安装 master/nightly 版本 
+## 安装 master/nightly 版本
 
 可以从 [nightly.link](https://nightly.link/PinkD/corplink-rs/workflows/release/master) 下载
 
@@ -37,6 +37,8 @@ cargo build --release
 # install corplink-rs to your PATH
 mv target/release/corplink-rs /usr/bin/
 ```
+
+
 
 ### windows
 
@@ -60,9 +62,11 @@ cargo build --release
 > MinGW GCC 需要在 PATH 中，且 make 需要支持 bash 风格环境变量语法。
 > 也可在 MSYS2 UCRT64 环境中执行 `./build.sh`（同样需要 Go + GCC）。
 
+
+
 # 用法
 
-> **该程序需要 root 权限来启动 `wg-go` (windows 上需要管理员权限)**
+> **该程序需要 root 权限来启动** `wg-go` **(windows 上需要管理员权限)**
 
 ```bash
 # direct
@@ -79,7 +83,11 @@ systemctl enable corplink-rs.service
 systemctl start corplink-rs@test.service
 ```
 
+
+
 ## windows 使用说明
+
+
 
 ### 快速开始（推荐使用预编译版本）
 
@@ -91,8 +99,8 @@ systemctl start corplink-rs@test.service
 powershell -ExecutionPolicy Bypass -File setup.ps1
 ```
 
-4. 编辑 `config.json`，填入公司代码和登录信息（见下方配置文件实例）
-5. 以**管理员身份**打开 PowerShell，运行：
+1. 编辑 `config.json`，填入公司代码和登录信息（见下方配置文件实例）
+2. 以**管理员身份**打开 PowerShell，运行：
 
 ```powershell
 .\corplink-rs.exe config.json
@@ -101,17 +109,20 @@ powershell -ExecutionPolicy Bypass -File setup.ps1
 $env:RUST_LOG="debug"; .\corplink-rs.exe config.json
 ```
 
+
+
 ### wintun.dll 说明
 
-`corplink-rs` 依赖 [Wintun][6] 虚拟网卡驱动来创建 WireGuard 隧道。由于 Wintun 的许可证要求用户从[官网][6]直接获取，我们无法在 release 包中附带该文件。
+`corplink-rs` 依赖 [Wintun](https://www.wintun.net/) 虚拟网卡驱动来创建 WireGuard 隧道。由于 Wintun 的许可证要求用户从[官网](https://www.wintun.net/)直接获取，我们无法在 release 包中附带该文件。
 
 `setup.ps1` 脚本会自动从 `wintun.net` 下载并解压 `amd64` 版本的 `wintun.dll` 到当前目录。
 
-手动获取：访问 [wintun.net][6]，下载 zip 包，将 `bin/amd64/wintun.dll` 复制到 `corplink-rs.exe` 所在目录。
+手动获取：访问 [wintun.net](https://www.wintun.net/)，下载 zip 包，将 `bin/amd64/wintun.dll` 复制到 `corplink-rs.exe` 所在目录。
 
 ### 管理员权限
 
 程序需要管理员权限，原因：
+
 - `wg-go` 需要创建 TUN 虚拟网卡
 - 配置系统路由表（自动添加 VPN 路由）
 
@@ -122,6 +133,8 @@ $env:RUST_LOG="debug"; .\corplink-rs.exe config.json
 - **wintun.dll 找不到**：运行 `setup.ps1` 或手动下载放入同目录
 - **配置文件 JSON 不支持注释**：示例中的 `// comment` 需要删除
 - **路由未生效**：检查是否以管理员运行，关闭其他 VPN 软件避免路由冲突
+
+
 
 ## macos 特殊说明
 
@@ -135,6 +148,8 @@ macos 要求 tun 设备的名称满足正则表达式 `utun[0-9]*` ，因此需�
 ```bash
 RUST_LOG=debug ./corplink-rs config.json
 ```
+
+
 
 # 配置文件实例
 
@@ -253,9 +268,11 @@ RUST_LOG=debug ./corplink-rs config.json
 }
 ```
 
+
+
 ## SOCKS5 / netstack 模式
 
-设置 `socks5_listen` 后，corplink-rs 不再创建内核 TUN 网卡，而是用 [wg-go][2] 的 gVisor netstack 在用户态跑 WireGuard，并在该地址上暴露一个 SOCKS5 代理：
+设置 `socks5_listen` 后，corplink-rs 不再创建内核 TUN 网卡，而是用 [wg-go](https://github.com/WireGuard/wireguard-go) 的 gVisor netstack 在用户态跑 WireGuard，并在该地址上暴露一个 SOCKS5 代理：
 
 - **无需 root / 不改系统路由和 DNS / 不建网卡**，适合容器、无权限环境或只想给单个应用走 VPN 的场景
 - 支持 TCP `CONNECT` 和 UDP `ASSOCIATE`，域名在隧道内解析（用 `--socks5-hostname` 让客户端把 DNS 也交给代理）
@@ -270,16 +287,17 @@ curl --socks5-hostname user:pass@127.0.0.1:1080 https://intranet.example.com/
 
 # 原理和分析
 
-[飞连][1] 是基于 [wg-go][2] 魔改的企业级 VPN 产品
+[飞连](https://www.volcengine.com/product/vecorplink) 是基于 [wg-go](https://github.com/WireGuard/wireguard-go) 魔改的企业级 VPN 产品
 
 ## 配置原理
 
 魔改了配置的方式，加了鉴权
 
 猜测是：
+
 - 动态管理 peer
 - 客户端通过验证后，使用 public key 来请求连接，然后服务端就将客户端的 key 加到 peer 库里，然后将配置返回给客户端，等待客户端连接
-    - wg 是支持同一个接口上连多个 peer ，所以这样是 OK 的
+  - wg 是支持同一个接口上连多个 peer ，所以这样是 OK 的
 - 定时将不活跃的客户端清理，释放分配的 IP
 - ...
 
@@ -287,9 +305,10 @@ curl --socks5-hostname user:pass@127.0.0.1:1080 https://intranet.example.com/
 
 ### 后续改动
 
-2.0.9 版本(或者更早)新增了 `protocol_version` 字段，需要使用魔改后的 [wg-corplink][5] 才能连接
+2.0.9 版本(或者更早)新增了 `protocol_version` 字段，需要使用魔改后的 [wg-corplink](https://github.com/PinkD/wireguard-go) 才能连接
 
 ## 请求流程
+
 
 
 ### Linux
@@ -308,6 +327,10 @@ graph TD;
     D-->E-->F-->G;
 ```
 
+
+
+
+
 ### Android
 
 ```mermaid
@@ -323,20 +346,26 @@ graph TD;
     C-->D-->E-->F;
 ```
 
+
+
+
+
 ## otp 实现
 
-飞连的 otp 是使用的标准的 [totp][1] ，在 ua 为 Android 时，会在登录时返回 totp 的 token ，然后使用 totp 算法就能生成出当前时间的验证码了，然后在获取连接信息时传输该验证码，就不需要单独验证验证码了
+飞连的 otp 是使用的标准的 [totp](https://www.volcengine.com/product/vecorplink) ，在 ua 为 Android 时，会在登录时返回 totp 的 token ，然后使用 totp 算法就能生成出当前时间的验证码了，然后在获取连接信息时传输该验证码，就不需要单独验证验证码了
 
 # TODO
 
 - [ ] 使用 [Tauri][7] 实现界面(~~或许大概可能永远不会有~~)
-  - 参考实现：https://github.com/huangzheng2016/ecorplink
+  - 参考实现：[https://github.com/huangzheng2016/ecorplink](https://github.com/huangzheng2016/ecorplink)
 - [x] 实现 TCP 版的 wg 协议
 - [x] 为不同配置生成不同的 `cookies.json`
 - [x] windows/mac 实现
 - [x] 自动使用从服务器返回的请求中的时间戳同步时间
 - [x] 自动生成 wg key
 - [x] 修复服务端异常断开连接后客户端不会退出的问题
+
+
 
 # Changelog
 
@@ -390,7 +419,7 @@ graph TD;
   - separate `cookies.json`
   - add debug flag for wg-go
 - 0.3.1
-  - fix mac support(on [wg-corplink][5])
+  - fix mac support(on [wg-corplink](https://github.com/PinkD/wireguard-go))
 - 0.3.0
   - add windows/mac support
 - 0.2.3
@@ -416,14 +445,18 @@ graph TD;
 - 0.1.0
   - first version
 
+
+
 # 参考链接
 
-- [wg-go][2]
-- [totp][3]
-- [python 版本][4]
-- [wg-corplink][5]
-- [wintun][6]
-- [Tauri][7]
+- [wg-go](https://github.com/WireGuard/wireguard-go)
+- [totp](https://en.wikipedia.org/wiki/Time-based_one-time_password)
+- [python 版本](https://github.com/PinkD/corplink)
+- [wg-corplink](https://github.com/PinkD/wireguard-go)
+- [wintun](https://www.wintun.net/)
+- [Tauri](https://github.com/tauri-apps/tauri)
+
+
 
 # License
 
@@ -447,17 +480,14 @@ graph TD;
 ```
 
 
-[1]: https://www.volcengine.com/product/vecorplink
-[2]: https://github.com/WireGuard/wireguard-go
-[3]: https://en.wikipedia.org/wiki/Time-based_one-time_password
-[4]: https://github.com/PinkD/corplink
-[5]: https://github.com/PinkD/wireguard-go
-[6]: https://www.wintun.net/
-[7]: https://github.com/tauri-apps/tauri
 
 ## 802.1X 网络认证
 
-目前提供 Linux NetworkManager 的 PEAP 配置入口，支持有线网卡和 WPA-Enterprise Wi-Fi。需要 NetworkManager、`nmcli`、网络管理员提供的 CA 证书、认证服务器域名和 PEAP 内层认证方法。Windows 和 macOS 入口尚未实现，飞连服务器下发网络配置和凭据也尚未接入。
+支持在 Linux 和 Windows 上使用系统组件进行有线和企业 Wi-Fi 的 802.1X 认证。网络配置和凭据由网络管理员提供。
+
+### Linux
+
+通过 NetworkManager 配置 PEAP。需要 NetworkManager、`nmcli`、网络管理员提供的 CA 证书、认证服务器域名和 PEAP 内层认证方法。
 
 ```bash
 # 内层认证方法仅为示例，实际值应以网络管理员配置为准
@@ -470,3 +500,23 @@ corplink-rs 8021x delete <UUID>
 ```
 
 连接时 `nmcli` 交互式请求密码，配置使用 NetworkManager 的 `not-saved` 密码标记，自动连接默认关闭。CA 文件需一直保留在配置路径。`status` 显示网卡的 NetworkManager 状态，删除命令只删除指定 UUID 的连接配置。配置和连接操作可能需要系统授权。网络管理员提供的服务器域名用于证书域名后缀匹配，CA 用于验证证书链。
+
+### Windows
+
+向网络管理员获取 Windows 格式的 802.1X 配置（有线为 `LANProfile` XML，企业 Wi-Fi 为 `WLANProfile` XML）。配置中的 EAP 方法、认证服务器名称和证书信任设置应符合企业要求。有线依赖 Wired AutoConfig (`dot3svc`)，无线依赖 WLAN AutoConfig (`WlanSvc`)。导入、重新认证或删除有线配置时，请使用管理员 PowerShell。
+
+```powershell
+# 查看有线网卡名称，导入该网卡的配置，然后重新发起认证
+.\corplink-rs.exe 8021x status wired
+.\corplink-rs.exe 8021x add-wired "以太网" ".\office-lan.xml"
+.\corplink-rs.exe 8021x connect wired "以太网"
+
+# 查看无线网卡名称，为当前 Windows 用户导入配置并发起连接
+.\corplink-rs.exe 8021x status wifi
+.\corplink-rs.exe 8021x add-wifi "Wi-Fi" ".\office-wifi.xml"
+.\corplink-rs.exe 8021x connect wifi "Wi-Fi" "Office Wi-Fi"
+```
+
+Wi-Fi 的连接命令使用 XML 中 `WLANProfile` 的 `name`。配置包含多个 SSID 时，在末尾加上要连接的 SSID。连接命令向 Windows 发出请求，认证结果以系统提示和 `8021x status wired` 或 `8021x status wifi` 显示的网卡状态为准。Windows 根据配置负责证书校验和凭据提示，命令行无需提供密码。
+
+如需删除配置，使用 `8021x delete wired "以太网"` 或 `8021x delete wifi "Wi-Fi" "Office Wi-Fi"`。导入可能替换网卡上现有的有线配置或同名的 Wi-Fi 配置。重新发起认证或删除活动配置可能暂时中断网络。
