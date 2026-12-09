@@ -1,6 +1,7 @@
 use qrcode::{EcLevel, QrCode, Version};
 use terminal_graphics::Colour;
 use terminal_graphics::Display;
+use std::path::Path;
 
 const QR_MIN_VERSION: i16 = 20;
 const QR_MAX_VERSION: i16 = 40;
@@ -64,5 +65,14 @@ impl TerminalQrCode {
             println!();
         }
         display.print();
+    }
+
+    pub fn save_png(&self, path: impl AsRef<Path>) -> Result<(), anyhow::Error> {
+        let image = self
+            .code
+            .render::<image::Luma<u8>>()
+            .module_dimensions(8, 8)
+            .build();
+        image.save(path).map_err(Into::into)
     }
 }
